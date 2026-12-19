@@ -1,0 +1,60 @@
+name: Build Xiuzhiwen APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project archive
+        run: |
+          set -euo pipefail
+          mkdir -p extracted
+          archive="$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)"
+          if [ -z "$archive" ]; then
+            echo "No project ZIP found in repository root."
+            exit 1
+          fi
+          unzip -q "$archive" -d extracted
+          project_dir="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)"
+          if [ -z "$project_dir" ]; then
+            echo "The ZIP does not contain an Android Gradle project (settings.gradle or settings.gradle.kts)."
+            echo "Archive contents:"
+            find extracted -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+          echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
+          echo "Found Android project at: $project_dir"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xiuzhiwen-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
