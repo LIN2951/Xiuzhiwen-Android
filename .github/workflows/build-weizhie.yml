@@ -1,0 +1,48 @@
+name: Build Weizhie APK
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'weizhie/**'
+      - '.github/workflows/build-weizhie.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: weizhie
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk weizhie.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weizhie-apk
+          path: weizhie/weizhie.apk
+
+      - name: Publish release (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete weizhie-latest --cleanup-tag -y || true
+          gh release create weizhie-latest weizhie.apk \
+            --title "未知噩 APK" \
+            --notes "最新构建，直接下载 weizhie.apk 安装即可。"
