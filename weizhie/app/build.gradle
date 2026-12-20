@@ -14,6 +14,20 @@ android {
         versionName "1.0"
     }
 
+    // 云端构建时若提供了固定签名文件，就用它签名，这样新版可以直接覆盖安装
+    signingConfigs {
+        debug {
+            def ksFile = System.getenv("KEYSTORE_FILE")
+            if (ksFile) {
+                storeFile file(ksFile)
+                storeType "pkcs12"
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
